@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlShifa Pharmacy - Authentication</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Header Section -->
+  <header>
+    <h1>AlShifa Pharmacy</h1>
+    <nav>
+      <a href="index.html">Home</a>
+    </nav>
+  </header>
+
+  <!-- Authentication Section -->
+  <section id="auth">
+    <div class="auth-container">
+      <!-- Login Form (Shown by Default) -->
+      <div class="auth-form" id="loginFormContainer">
+        <h2>Login</h2>
+        <form id="loginForm">
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" placeholder="Enter your username" required>
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter your password" required>
+          <button type="submit">Sign In</button>
+        </form>
+        <p class="message" id="loginMessage"></p>
+        <p class="toggle">
+          If you're new here, please <a href="#" id="switchToRegister">register</a>.
+        </p>
+      </div>
+      <!-- Registration Form (Hidden by Default) -->
+      <div class="auth-form" id="regFormContainer">
+        <h2>Register</h2>
+        <form id="regForm">
+          <label for="regUsername">Username</label>
+          <input type="text" id="regUsername" placeholder="Choose a username" required>
+          <label for="regEmail">Email</label>
+          <input type="email" id="regEmail" placeholder="Enter your email" required>
+          <label for="regPhone">Phone</label>
+          <input type="text" id="regPhone" placeholder="Enter your phone number" required>
+          <label for="regPassword">Password</label>
+          <input type="password" id="regPassword" placeholder="Create a password" required>
+          <label for="regConfirmPassword">Confirm Password</label>
+          <input type="password" id="regConfirmPassword" placeholder="Confirm your password" required>
+          <button type="submit">Register</button>
+        </form>
+        <p class="message" id="regMessage"></p>
+        <p class="toggle">
+          Already have an account? <a href="#" id="switchToLogin">Sign In here</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer Section -->
+  <footer>
+    <p>&copy; 2025 AlShifa Pharmacy. All rights reserved.</p>
+  </footer>
+  <script src="script.js"></script>
+</body>
+</html>
