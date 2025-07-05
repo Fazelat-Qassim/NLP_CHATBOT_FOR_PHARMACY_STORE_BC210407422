@@ -1,3 +1,6 @@
+# ------------------------------------------------------------------
+#/src/app/profile.py
+# ------------------------------------------------------------------
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 from typing import Optional
@@ -6,7 +9,11 @@ from src.app.config import get_db_connection
 from src.app.dependencies import get_current_user
 from passlib.context import CryptContext
 
-router = APIRouter()
+router = APIRouter(
+         prefix="/profile",
+        tags=["Profile"]
+)
+
 
 # Create a CryptContext for handling password hashing.
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -134,19 +141,38 @@ async def update_password(pwd_update: PasswordUpdateModel, current_user: dict = 
 # ------------------------------------------------------------------
 # GET /profile/orders: Retrieve order history for the authenticated user.
 # ------------------------------------------------------------------
-@router.get("/orders", tags=["Profile"])
+@router.get("/view_orders", tags=["Profile"])
 async def profile_orders(current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     try:
-        # Fetch orders for the current customer without any filtering or sorting.
+        # Step 1: Get all orders for the logged-in customer
         query = """
-            SELECT * FROM orders 
+            SELECT 
+                id, receiver_name, delivery_address, phone_number,
+                delivery_charges, total_price AS total_price, status, created_at
+            FROM orders 
             WHERE customer_id = (SELECT id FROM customers WHERE user_id = %s)
+            ORDER BY created_at DESC
         """
         cursor.execute(query, (current_user["id"],))
         orders = cursor.fetchall()
+
+        # Step 2: For each order, get associated order_items
+        for order in orders:
+            order_id = order["id"]
+            item_query = """
+                SELECT oi.quantity, b.name AS medicine_name, b.dosage
+                FROM order_items oi
+                JOIN brands b ON oi.brand_id = b.id
+                WHERE oi.order_id = %s
+            """
+            cursor.execute(item_query, (order_id,))
+            order_items = cursor.fetchall()
+            order["items"] = order_items  # add items list to order
+
         return orders
+
     except mysql.connector.Error as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:

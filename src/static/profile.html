@@ -1,0 +1,176 @@
+<section id="profilePage">
+    <div class="profile-card">
+        <div class="profile-header">
+            <div class="profile-avatar" id="profileAvatar">U</div>
+            <div class="profile-info">
+                <h2 id="profileName">User Name</h2>
+                <p id="profileEmail">user@example.com</p>
+                <p id="profileSince">Member since Jan 2023</p>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="view">View Profile</button>
+            <button class="tab" data-tab="update">Update Profile</button>
+            <button class="tab" data-tab="orders">Order History</button>
+        </div>
+
+        <!-- View Profile Tab -->
+        <div class="tab-content active" id="viewTab">
+            <div class="profile-grid">
+                <div class="profile-section">
+                    <h3><i class="fas fa-user-circle"></i> Personal Information</h3>
+                    <div class="info-item">
+                        <div class="info-label">Username:</div>
+                        <div class="info-value" id="viewUsername">johndoe</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Email:</div>
+                        <div class="info-value" id="viewEmail">john.doe@example.com</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Phone:</div>
+                        <div class="info-value" id="viewPhone">+1 (555) 123-4567</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Address:</div>
+                        <div class="info-value" id="viewAddress">123 Pharmacy St, Health City</div>
+                    </div>
+                </div>
+
+                <div class="profile-section">
+                    <h3><i class="fas fa-history"></i> Account Information</h3>
+                    <div class="info-item">
+                        <div class="info-label">Member Since:</div>
+                        <div class="info-value" id="viewSince">January 15, 2023</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Last Login:</div>
+                        <div class="info-value" id="viewLastLogin">Today at 10:30 AM</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Total Orders:</div>
+                        <div class="info-value" id="viewOrders">8 orders</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Account Status:</div>
+                        <div class="info-value" id="viewStatus">Active <i class="fas fa-check-circle" style="color: var(--success);"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Update Profile Tab -->
+        <div class="tab-content" id="updateTab">
+            <form id="profileForm">
+                <div class="form-group">
+                    <label for="profileUsername">Username</label>
+                    <input type="text" id="profileUsername" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="profileEmailInput">Email</label>
+                    <input type="email" id="profileEmailInput" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="profilePhone">Phone Number</label>
+                    <input type="tel" id="profilePhone" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="profileAddress">Delivery Address</label>
+                    <textarea id="profileAddress" class="form-control" rows="3" required></textarea>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn">
+                        <i class="fas fa-save"></i> Update Profile
+                    </button>
+                    <button type="button" class="btn btn-outline" id="cancelUpdate">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Order History Tab -->
+        <div class="tab-content" id="ordersTab">
+            <div class="order-history">
+                <h3><i class="fas fa-shopping-bag"></i> Recent Orders</h3>
+
+                <div class="order-card">
+                    <div class="order-header">
+                        <div>
+                            <div class="order-id">Order #SHF-2023-00125</div>
+                            <div class="order-date">Placed on October 15, 2023</div>
+                        </div>
+                        <div class="order-status status-completed">Completed</div>
+                    </div>
+                    <div class="order-items">
+                        <div class="order-item">
+                            <div>Paracetamol 500mg (30 tablets)</div>
+                            <div>1 x $5.99</div>
+                        </div>
+                        <div class="order-item">
+                            <div>Vitamin C 1000mg (60 tablets)</div>
+                            <div>1 x $12.99</div>
+                        </div>
+                    </div>
+                    <div class="order-total">
+                        <div>Total</div>
+                        <div>$18.98</div>
+                    </div>
+                </div>
+
+                <div class="order-card">
+                    <div class="order-header">
+                        <div>
+                            <div class="order-id">Order #SHF-2023-00118</div>
+                            <div class="order-date">Placed on October 8, 2023</div>
+                        </div>
+                        <div class="order-status status-pending">Processing</div>
+                    </div>
+                    <div class="order-items">
+                        <div class="order-item">
+                            <div>Amoxicillin 500mg (20 capsules)</div>
+                            <div>1 x $15.99</div>
+                        </div>
+                        <div class="order-item">
+                            <div>Probiotics (30 capsules)</div>
+                            <div>1 x $24.99</div>
+                        </div>
+                    </div>
+                    <div class="order-total">
+                        <div>Total</div>
+                        <div>$40.98</div>
+                    </div>
+                </div>
+
+                <div class="order-card">
+                    <div class="order-header">
+                        <div>
+                            <div class="order-id">Order #SHF-2023-00105</div>
+                            <div class="order-date">Placed on September 28, 2023</div>
+                        </div>
+                        <div class="order-status status-completed">Completed</div>
+                    </div>
+                    <div class="order-items">
+                        <div class="order-item">
+                            <div>Ibuprofen 200mg (50 tablets)</div>
+                            <div>1 x $8.99</div>
+                        </div>
+                        <div class="order-item">
+                            <div>Allergy Relief (30 tablets)</div>
+                            <div>1 x $14.99</div>
+                        </div>
+                        <div class="order-item">
+                            <div>Bandages (box of 50)</div>
+                            <div>1 x $6.99</div>
+                        </div>
+                    </div>
+                    <div class="order-total">
+                        <div>Total</div>
+                        <div>$30.97</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

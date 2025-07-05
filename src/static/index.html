@@ -1,45 +1,409 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AlShifa Pharmacy - Landing Page</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Al Shifa Pharmacy Chatbot</title>
+    <script src="https://www.gstatic.com/dialogflow-console/fast/messenger/bootstrap.js?v=1"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Header Section -->
-  <header>
-    <h1>AlShifa Pharmacy</h1>
-    <p>Your Health, Our Priority</p>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="auth.html">Sign In / Register</a>
-    </nav>
-  </header>
+    <!-- HEADER SECTION -->
+    <header>
+        <div class="logo">
+            <i class="fas fa-prescription-bottle-alt"></i>
+            Al Shifa Pharmacy
+        </div>
 
-  <!-- Hero Section -->
-  <section class="hero">
-    <div class="hero-content">
-      <h2>Welcome to AlShifa Pharmacy</h2>
-      <p>Quality Medicines, Compassionate Care</p>
+        <!-- Not logged in state -->
+        <div id="authButtons" class="auth-buttons">
+            <button id="loginBtn" class="btn btn-secondary">Login</button>
+            <button id="signupBtn" class="btn">Sign Up</button>
+        </div>
+
+        <!-- Logged in state -->
+        <div id="userHeader" class="user-header hidden">
+            <div class="user-info">
+                <div class="avatar" id="userAvatar">U</div>
+                <span id="username">Username</span>
+            </div>
+
+            <div class="token-display">
+                <span class="token-text" id="authToken">Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...</span>
+                <button class="copy-btn" id="copyTokenBtn" title="Copy Token">
+                    <i class="far fa-copy"></i>
+                </button>
+            </div>
+
+            <div class="profile-dropdown">
+                <button class="dropdown-btn" id="dropdownMenuButton">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+                <div class="dropdown-menu" id="dropdownMenu">
+                    <a href="#" class="dropdown-item" id="profileLink">
+                        <i class="fas fa-user"></i>My Profile
+                    </a>
+                    <a href="#" class="dropdown-item" id="passwordLink">
+                        <i class="fas fa-lock"></i>Change Password
+                    </a>
+                    <a href="#" class="dropdown-item" id="historyLink">
+                        <i class="fas fa-history"></i>Login History
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <a href="#" class="dropdown-item logout-btn" id="logoutLink">
+                        <i class="fas fa-sign-out-alt"></i>Logout
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main>
+
+        <!-- Home Page Content -->
+        <section id="homePage">
+            <div class="hero">
+                <h1>Welcome to Al Shifa Pharmacy</h1>
+                <p>Your trusted partner for all pharmaceutical needs. Ask our AI assistant about medications, availability, or health advice.</p>
+                <div class="features">
+                    <div style="display: flex; justify-content: center; gap: 20px; margin-top: 30px; flex-wrap: wrap;">
+                        <div style="background: white; padding: 20px; border-radius: 10px; width: 200px; box-shadow: var(--shadow);">
+                            <i class="fas fa-comments" style="font-size: 2rem; color: var(--accent); margin-bottom: 15px;"></i>
+                            <h3>AI Chat Assistant</h3>
+                            <p style="font-size: 0.9rem;">24/7 support for medication questions</p>
+                        </div>
+                        <div style="background: white; padding: 20px; border-radius: 10px; width: 200px; box-shadow: var(--shadow);">
+                            <i class="fas fa-pills" style="font-size: 2rem; color: var(--accent); margin-bottom: 15px;"></i>
+                            <h3>Medicine Search</h3>
+                            <p style="font-size: 0.9rem;">Find medications and alternatives</p>
+                        </div>
+                        <div style="background: white; padding: 20px; border-radius: 10px; width: 200px; box-shadow: var(--shadow);">
+                            <i class="fas fa-shipping-fast" style="font-size: 2rem; color: var(--accent); margin-bottom: 15px;"></i>
+                            <h3>Fast Delivery</h3>
+                            <p style="font-size: 0.9rem;">Same-day delivery service</p>
+                        </div>
+                    </div>
+                </div>
+                <button id="startChatBtn" class="btn" style="margin-top: 30px;">
+                    <i class="fas fa-comment-medical"></i> Start Chatting
+                </button>
+            </div>
+        </section>
+
+        <!-- Login Form -->
+        <section id="loginPage" class="hidden">
+            <div class="auth-container">
+                <h2 class="form-title">Login to Your Account</h2>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="loginUsername">Username</label>
+                        <input type="text" id="loginUsername" class="form-control" placeholder="Enter your username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" class="form-control" placeholder="Enter your password" required>
+                    </div>
+                    <button type="submit" class="btn btn-block">
+                        <i class="fas fa-sign-in-alt"></i> Login
+                    </button>
+                </form>
+                <div class="switch-mode">
+                    Don't have an account? <a href="#" id="showSignup">Sign Up</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Signup Form -->
+        <section id="signupPage" class="hidden">
+            <div class="auth-container">
+                <h2 class="form-title">Create New Account</h2>
+                <form id="signupForm">
+                    <div class="form-group">
+                        <label for="signupUsername">Username</label>
+                        <input type="text" id="signupUsername" class="form-control" placeholder="Choose a username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupEmail">Email</label>
+                        <input type="email" id="signupEmail" class="form-control" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupPhone">Phone Number</label>
+                        <input type="tel" id="signupPhone" class="form-control" placeholder="Enter your phone number" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupPassword">Password</label>
+                        <input type="password" id="signupPassword" class="form-control" placeholder="Create a password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupConfirmPassword">Confirm Password</label>
+                        <input type="password" id="signupConfirmPassword" class="form-control" placeholder="Confirm your password" required>
+                    </div>
+                    <button type="submit" class="btn btn-block">
+                        <i class="fas fa-user-plus"></i> Sign Up
+                    </button>
+                </form>
+                <div class="switch-mode">
+                    Already have an account? <a href="#" id="showLogin">Login</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Profile Page -->
+        <section id="profilePage" class="hidden">
+            <div class="profile-card">
+                <div class="profile-header">
+                    <div class="profile-avatar" id="profileAvatar">U</div>
+                    <div class="profile-info">
+                        <h2 id="profileName">User Name</h2>
+                        <p id="profileEmail">user@example.com</p>
+                        <p id="profileSince">Member since Jan 2023</p>
+                    </div>
+                </div>
+
+                <div class="tabs">
+                    <button class="tab active" data-tab="view">View Profile</button>
+                    <button class="tab" data-tab="update">Update Profile</button>
+                    <button class="tab" data-tab="orders">Order History</button>
+                </div>
+
+                <!-- View Profile Tab -->
+                <div class="tab-content active" id="viewTab">
+                    <div class="profile-grid">
+                        <div class="profile-section">
+                            <h3><i class="fas fa-user-circle"></i> Personal Information</h3>
+                            <div class="info-item">
+                                <div class="info-label">Username:</div>
+                                <div class="info-value" id="viewUsername">johndoe</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Email:</div>
+                                <div class="info-value" id="viewEmail">john.doe@example.com</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Phone:</div>
+                                <div class="info-value" id="viewPhone">+1 (555) 123-4567</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Address:</div>
+                                <div class="info-value" id="viewAddress">123 Pharmacy St, Health City</div>
+                            </div>
+                        </div>
+
+                        <div class="profile-section">
+                            <h3><i class="fas fa-history"></i> Account Information</h3>
+                            <div class="info-item">
+                                <div class="info-label">Member Since:</div>
+                                <div class="info-value" id="viewSince">January 15, 2023</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Last Login:</div>
+                                <div class="info-value" id="viewLastLogin">Today at 10:30 AM</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Total Orders:</div>
+                                <div class="info-value" id="viewOrders">8 orders</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Account Status:</div>
+                                <div class="info-value" id="viewStatus">Active <i class="fas fa-check-circle" style="color: var(--success);"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Update Profile Tab -->
+                <div class="tab-content" id="updateTab">
+                    <form id="profileForm">
+                        <div class="form-group">
+                            <label for="profileUsername">Username</label>
+                            <input type="text" id="profileUsername" class="form-control" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="profileEmailInput">Email</label>
+                            <input type="email" id="profileEmailInput" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="profilePhone">Phone Number</label>
+                            <input type="tel" id="profilePhone" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="profileAddress">Delivery Address</label>
+                            <textarea id="profileAddress" class="form-control" rows="3" required></textarea>
+                        </div>
+                        <div style="display: flex; gap: 10px; margin-top: 20px;">
+                            <button type="submit" class="btn">
+                                <i class="fas fa-save"></i> Update Profile
+                            </button>
+                            <button type="button" class="btn btn-outline" id="cancelUpdate">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Order History Tab -->
+                <div class="tab-content" id="ordersTab">
+                    <div class="order-history">
+                        <h3><i class="fas fa-shopping-bag"></i> Recent Orders</h3>
+
+                        <div class="order-card">
+                            <div class="order-header">
+                                <div>
+                                    <div class="order-id">Order #SHF-2023-00125</div>
+                                    <div class="order-date">Placed on October 15, 2023</div>
+                                </div>
+                                <div class="order-status status-completed">Completed</div>
+                            </div>
+                            <div class="order-items">
+                                <div class="order-item">
+                                    <div>Paracetamol 500mg (30 tablets)</div>
+                                    <div>1 x $5.99</div>
+                                </div>
+                                <div class="order-item">
+                                    <div>Vitamin C 1000mg (60 tablets)</div>
+                                    <div>1 x $12.99</div>
+                                </div>
+                            </div>
+                            <div class="order-total">
+                                <div>Total</div>
+                                <div>$18.98</div>
+                            </div>
+                        </div>
+
+                        <div class="order-card">
+                            <div class="order-header">
+                                <div>
+                                    <div class="order-id">Order #SHF-2023-00118</div>
+                                    <div class="order-date">Placed on October 8, 2023</div>
+                                </div>
+                                <div class="order-status status-pending">Processing</div>
+                            </div>
+                            <div class="order-items">
+                                <div class="order-item">
+                                    <div>Amoxicillin 500mg (20 capsules)</div>
+                                    <div>1 x $15.99</div>
+                                </div>
+                                <div class="order-item">
+                                    <div>Probiotics (30 capsules)</div>
+                                    <div>1 x $24.99</div>
+                                </div>
+                            </div>
+                            <div class="order-total">
+                                <div>Total</div>
+                                <div>$40.98</div>
+                            </div>
+                        </div>
+
+                        <div class="order-card">
+                            <div class="order-header">
+                                <div>
+                                    <div class="order-id">Order #SHF-2023-00105</div>
+                                    <div class="order-date">Placed on September 28, 2023</div>
+                                </div>
+                                <div class="order-status status-completed">Completed</div>
+                            </div>
+                            <div class="order-items">
+                                <div class="order-item">
+                                    <div>Ibuprofen 200mg (50 tablets)</div>
+                                    <div>1 x $8.99</div>
+                                </div>
+                                <div class="order-item">
+                                    <div>Allergy Relief (30 tablets)</div>
+                                    <div>1 x $14.99</div>
+                                </div>
+                                <div class="order-item">
+                                    <div>Bandages (box of 50)</div>
+                                    <div>1 x $6.99</div>
+                                </div>
+                            </div>
+                            <div class="order-total">
+                                <div>Total</div>
+                                <div>$30.97</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Change Password Page -->
+        <section id="passwordPage" class="hidden">
+            <h2 class="page-title">
+                <i class="fas fa-lock"></i> Change Password
+            </h2>
+            <div class="profile-card">
+                <form id="passwordForm">
+                    <div class="form-group">
+                        <label for="currentPassword">Current Password</label>
+                        <input type="password" id="currentPassword" class="form-control" placeholder="Enter current password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="newPassword">New Password</label>
+                        <input type="password" id="newPassword" class="form-control" placeholder="Enter new password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="confirmPassword">Confirm New Password</label>
+                        <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm new password" required>
+                    </div>
+                    <button type="submit" class="btn">
+                        <i class="fas fa-key"></i> Change Password
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Login History Page -->
+        <section id="historyPage" class="hidden">
+            <h2 class="page-title">
+                <i class="fas fa-history"></i> Login History
+            </h2>
+            <div class="profile-card">
+                <p>Your recent login activity:</p>
+                <ul id="loginHistoryList" style="list-style: none; margin-top: 20px;">
+                    <li style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                        <i class="fas fa-laptop" style="margin-right: 10px;"></i>
+                        <strong>Today at 10:30 AM</strong> - Chrome on Windows
+                    </li>
+                    <li style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                        <i class="fas fa-mobile-alt" style="margin-right: 10px;"></i>
+                        <strong>Yesterday at 8:45 PM</strong> - Safari on iPhone
+                    </li>
+                    <li style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                        <i class="fas fa-laptop" style="margin-right: 10px;"></i>
+                        <strong>October 12, 2023 at 2:15 PM</strong> - Firefox on Windows
+                    </li>
+                    <li style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                        <i class="fas fa-laptop" style="margin-right: 10px;"></i>
+                        <strong>October 10, 2023 at 9:30 AM</strong> - Chrome on Mac
+                    </li>
+                    <li style="padding: 10px 0;">
+                        <i class="fas fa-mobile-alt" style="margin-right: 10px;"></i>
+                        <strong>October 8, 2023 at 7:20 PM</strong> - Android App
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <!-- Dialogflow Chat Widget -->
+    <div class="chat-container">
+        <df-messenger
+            intent="WELCOME"
+            chat-title="Shifaa(Pharmacy-Assistant)"
+            agent-id="aa825358-86a1-48de-b198-eac65a99900a"
+            language-code="en"
+        ></df-messenger>
     </div>
-  </section>
 
-  <!-- Footer Section -->
-  <footer>
-    <p>&copy; 2025 AlShifa Pharmacy. All rights reserved.</p>
-  </footer>
+    <!-- Notification Toast -->
+    <div class="notification" id="notification">
+        <i class="fas fa-check-circle"></i>
+        <span id="notificationMessage">Token copied to clipboard!</span>
+    </div>
 
-  <!-- Dialogflow Chatbot Integration -->
-  <div class="chatbot-container">
-    <script src="https://www.gstatic.com/dialogflow-console/fast/messenger/bootstrap.js?v=1"></script>
-    <df-messenger
-      intent="WELCOME"
-      chat-title="Shifaa (Pharmacy-Assistant)"
-      agent-id="aa825358-86a1-48de-b198-eac65a99900a"
-      language-code="en"
-    ></df-messenger>
-  </div>
-  <script src="script.js"></script>
+    <!-- JavaScript Modules -->
+    <script type="module" src="script.js"></script>
 </body>
 </html>

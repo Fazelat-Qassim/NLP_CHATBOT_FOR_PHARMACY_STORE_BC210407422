@@ -1,272 +1,225 @@
 from fastapi import APIRouter, Request
-import jwt
-import re
+import jwt, re
 from src.app.config import SECRET_KEY, ALGORITHM
 
-# Import business logic functions.
+# Business logic functions
 from src.app.orders import (
     place_order as orders_place_order,
     track_order as orders_track_order,
     cancel_order as orders_cancel_order,
-    patch_order as orders_patch_order,
-    patch_customer_details as orders_patch_customer_details,
     PlaceOrderModel,
-    OrderItemModel,
-    OrderItemPatchModel,
-    OrderPatchModel,
-    OrderCustomerPatchModel
+    OrderItemModel
+)
+from src.app.product_info import (
+    product_uses as info_product_uses,
+    product_side_effects as info_product_side_effects
 )
 from src.app.availability import check_availability as avail_check_availability
-
-# Import product info functions.
-from src.app.product_info import product_uses as info_product_uses, product_side_effects as info_product_side_effects
-
-# Import the FAQs endpoint function.
 from src.app.faqs import get_faqs
 
 router = APIRouter()
 
 
-def normalize_dosage(raw_dosage: str) -> str:
-    """
-    Normalizes the dosage string so that there is a single space between the numeric value and 'mg'.
-    Example: "500mg", "500  mg", or "500   mg" all become "500 mg".
-    """
-    normalized = re.sub(r"(\d+)\s*mg", r"\1 mg", raw_dosage, flags=re.IGNORECASE)
-    return normalized.strip()
+def normalize_dosage(raw: str) -> str:
+    return re.sub(r"(\d+)\s*mg", r"\1 mg", raw, flags=re.IGNORECASE).strip()
 
+def normalize_field(v):
+    if isinstance(v, list):
+        return " ".join(str(x) for x in v)
+    return str(v)
 
-def normalize_field(value):
-    """
-    Ensure that the value is a string. If it's a list, join its elements.
-    """
-    if isinstance(value, list):
-        return " ".join([str(item) for item in value])
-    return str(value)
-
+# Helper to extract context by suffix
+def get_context(contexts, suffix: str):
+    return next((c for c in contexts if c['name'].endswith(f"/contexts/{suffix}")), None)
 
 @router.post("/webhook", tags=["Dialogflow"])
 async def dialogflow_webhook(request: Request):
-    """
-    Webhook endpoint for Dialogflow integration.
-    Maps Dialogflow intents to backend endpoints while handling authentication
-    via a JWT token provided in the request payload.
-    """
-    try:
-        req = await request.json()
-        intent = req.get("queryResult", {}).get("intent", {}).get("displayName", "")
-        parameters = req.get("queryResult", {}).get("parameters", {})
+    req = await request.json()
+    session = req.get('session')
+    intent = req.get('queryResult', {}).get('intent', {}).get('displayName', '')
+    params = req.get('queryResult', {}).get('parameters', {})
+    contexts = req.get('queryResult', {}).get('outputContexts', [])
 
-        # Extract JWT token from Dialogflow payload (if provided).
-        token = req.get("originalDetectIntentRequest", {}).get("payload", {}).get("token")
-        current_user = None
-        if token:
-            try:
-                payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-                current_user = {
-                    "id": payload.get("id"),
-                    "username": payload.get("sub"),
-                    "email": payload.get("email")
-                }
-            except jwt.PyJWTError:
-                return {"fulfillmentText": "Invalid authentication token provided. Please log in on our website."}
+    # Auth handling
+    auth_ctx = get_context(contexts, 'auth')
+    token = auth_ctx['parameters'].get('token') if auth_ctx else None
+    current_user = None
+    if token:
+        try:
+            pl = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            current_user = { 'id': pl.get('id'), 'username': pl.get('sub'), 'email': pl.get('email') }
+        except jwt.PyJWTError:
+            return { 'fulfillmentText': 'Invalid or expired token. Please log in again.' }
 
-        # ----------------------------
-        # Intent: PlaceOrder
-        # ----------------------------
-        if intent == "PlaceOrder":
-            receiver_name = parameters.get("receiver_name", "Customer")
-            use_default_delivery = parameters.get("use_default_delivery", True)
-            delivery_address = parameters.get("delivery_address")
-            phone_number = parameters.get("phone_number")
-            medicine_name = parameters.get("medicine_name")
-            dosage = parameters.get("dosage")
-            quantity = parameters.get("quantity", 1)
+    # Cart context for building order gradually
+    cart_ctx = get_context(contexts, 'cart')
+    cart = cart_ctx['parameters'].get('items', []) if cart_ctx else []
 
-            if not medicine_name or not dosage:
-                return {"fulfillmentText": "Please provide both the medicine name and dosage for your order."}
+    # LOGIN: store token
+    if intent == 'LoginIntent':
+        tok = params.get('token')
+        if not tok:
+            return { 'fulfillmentText': 'Login failed: token missing.' }
+        try:
+            jwt.decode(tok, SECRET_KEY, algorithms=[ALGORITHM])
+        except jwt.PyJWTError:
+            return { 'fulfillmentText': 'Invalid token.' }
+        return {
+            'fulfillmentText': 'Login successful!',
+            'outputContexts': [{
+                'name': f"{session}/contexts/auth",
+                'lifespanCount': 50,
+                'parameters': {'token': tok}
+            }]
+        }
 
-            # Build the order payload.
-            item = OrderItemModel(
-                medicine_name=medicine_name.strip(),
-                dosage=dosage.strip(),
-                quantity=int(quantity)
-            )
-            order_payload = PlaceOrderModel(
-                receiver_name=receiver_name,
-                use_default_delivery=use_default_delivery,
-                delivery_address=delivery_address,
-                phone_number=phone_number,
-                items=[item]
-            )
+    # Protected intents
+    protected = {'CheckoutIntent', 'TrackOrder', 'CancelOrder'}
+    if intent in protected and not current_user:
+        return { 'fulfillmentText': 'Authentication required. Please login first.' }
 
-            if not current_user:
-                return {"fulfillmentText": "Authentication is required. Kindly log in via our website before placing an order."}
+    # ADD or REMOVE items in cart
+    if intent == 'PlaceOrder':
+        action = params.get('action', 'add')
+        name = params.get('medicine_name')
+        dose = normalize_dosage(params.get('dosage',''))
+        qty = int(params.get('quantity',1))
+        if not name or not dose:
+            return { 'fulfillmentText': 'Please tell me which medicine and dosage to add or remove.' }
 
-            order_response = await orders_place_order(order_payload, current_user=current_user)
-            return {"fulfillmentText": (
-                f"Order placed successfully! Your order id is {order_response.get('order_id')}, "
-                f"and your total payable amount is {order_response.get('total_payment')} rupees."
-            )}
-
-        # ----------------------------
-        # Intent: TrackOrder
-        # ----------------------------
-        elif intent == "TrackOrder":
-            order_id = parameters.get("order_id")
-            if not order_id:
-                return {"fulfillmentText": "Please provide a valid order id to track your order."}
-            if not current_user:
-                return {"fulfillmentText": "Authentication is required to track an order. Please log in via our website."}
-            order_info = await orders_track_order(int(order_id), current_user=current_user)
-            status = order_info.get("status", "unknown")
-            return {"fulfillmentText": f"Your order status is {status}."}
-
-        # ----------------------------
-        # Intent: CancelOrder
-        # ----------------------------
-        elif intent == "CancelOrder":
-            order_id = parameters.get("order_id")
-            if not order_id:
-                return {"fulfillmentText": "Please provide a valid order id to cancel your order."}
-            if not current_user:
-                return {"fulfillmentText": "Authentication is required to cancel an order. Please log in via our website."}
-            cancel_response = await orders_cancel_order(int(order_id), current_user=current_user)
-            return {"fulfillmentText": cancel_response.get("message", "Your order has been cancelled successfully.")}
-
-        # ----------------------------
-        # Intent: ModifyOrderItems
-        # ----------------------------
-        elif intent == "ModifyOrderItems":
-            order_id = parameters.get("order_id")
-            operation = parameters.get("operation")
-            medicine_name = parameters.get("medicine_name")
-            dosage = parameters.get("dosage")
-            quantity = parameters.get("quantity", 1)
-
-            if not order_id or not operation or not medicine_name or not dosage:
-                return {"fulfillmentText": "Please provide order id, medicine name, dosage, and operation (add, update, or remove) to modify your order."}
-
-            # Build the patch payload.
-            item_patch = OrderItemPatchModel(
-                medicine_name=medicine_name.strip(),
-                dosage=dosage.strip(),
-                operation=operation.strip().lower(),
-                quantity=int(quantity)
-            )
-            order_patch = OrderPatchModel(items=[item_patch])
-
-            if not current_user:
-                return {"fulfillmentText": "Authentication is required to modify your order. Please log in via our website."}
-
-            patch_response = await orders_patch_order(int(order_id), order_patch, current_user=current_user)
-            new_total = patch_response.get("new_total_price")
-            return {"fulfillmentText": f"Order updated successfully! New total is {new_total} rupees."}
-
-        # ----------------------------
-        # Intent: UpdateDelivery
-        # ----------------------------
-        elif intent == "UpdateDelivery":
-            order_id = parameters.get("order_id")
-            # At least one field should be provided for update.
-            delivery_address = parameters.get("delivery_address")
-            phone_number = parameters.get("phone_number")
-            receiver_name = parameters.get("receiver_name")
-
-            if not order_id:
-                return {"fulfillmentText": "Please provide a valid order id to update delivery details."}
-
-            if not (delivery_address or phone_number or receiver_name):
-                return {"fulfillmentText": "Please provide at least one detail to update: delivery address, phone number, or receiver name."}
-
-            customer_patch = OrderCustomerPatchModel(
-                receiver_name=receiver_name,
-                delivery_address=delivery_address,
-                phone_number=phone_number
-            )
-
-            if not current_user:
-                return {"fulfillmentText": "Authentication is required to update delivery details. Please log in via our website."}
-
-            update_response = await orders_patch_customer_details(int(order_id), customer_patch, current_user=current_user)
-            return {"fulfillmentText": update_response.get("message", "Delivery details updated successfully.")}
-
-        # ----------------------------
-        # Intent: CheckAvailability
-        # ----------------------------
-        elif intent == "CheckAvailability":
-            brand_name = parameters.get("brand_name")
-            dosage_raw = parameters.get("dosage")
-            if not brand_name or not dosage_raw:
-                return {"fulfillmentText": "Please provide both the medicine name and dosage to check availability."}
-            normalized_dosage = normalize_dosage(dosage_raw)
-            availability_response = await avail_check_availability(brand_name=brand_name, dosage=normalized_dosage)
-            if availability_response.get("availability", "").lower() == "in stock":
-                return {"fulfillmentText": (
-                    f"{brand_name} {normalized_dosage} is in stock at {availability_response.get('price')} rupees "
-                    f"with {availability_response.get('stock')} units available."
-                )}
-            else:
-                message = availability_response.get("message", f"{brand_name} {normalized_dosage} is currently not available in stock.")
-                return {"fulfillmentText": message}
-
-        # ----------------------------
-        # Intent: ProductUses
-        # ----------------------------
-        elif intent == "ProductUses":
-            product_name = parameters.get("product_name")
-            if not product_name:
-                return {"fulfillmentText": "Please provide a product name to get its uses."}
-            product_response = await info_product_uses(product_name=product_name)
-            uses = product_response.get("uses", "No information available.")
-            return {"fulfillmentText": f"The uses of {product_name} are: {uses}"}
-
-        # ----------------------------
-        # Intent: ProductSideEffects
-        # ----------------------------
-        elif intent == "ProductSideEffects":
-            product_name = parameters.get("product_name")
-            if not product_name:
-                return {"fulfillmentText": "Please provide a product name to get its side effects information."}
-            product_response = await info_product_side_effects(product_name=product_name)
-            side_effects = product_response.get("side_effects", "No side effects information found.")
-            return {"fulfillmentText": f"The side effects of {product_name} are: {side_effects}"}
-
-        # ----------------------------
-        # Intent: FAQ
-        # ----------------------------
-        elif intent == "FAQ":
-            faq_topic = parameters.get("faq_topic")
-            if faq_topic and isinstance(faq_topic, list):
-                faq_topic = faq_topic[0]
-            try:
-                if faq_topic:
-                    faq_response = await get_faqs(topic=faq_topic)
-                    faq = faq_response.get("faq")
-                    if faq:
-                        question_text = normalize_field(faq.get("question", ""))
-                        answer_text = normalize_field(faq.get("answer", ""))
-                        response_text = f"FAQ: {question_text} - {answer_text}"
-                    else:
-                        response_text = "Sorry, I couldn't find an FAQ for that topic."
-                else:
-                    faq_response = await get_faqs()
-                    faqs = faq_response.get("faqs")
-                    if faqs:
-                        formatted_faqs = [
-                            f"{normalize_field(f.get('question', ''))} - {normalize_field(f.get('answer', ''))}"
-                            for f in faqs
-                        ]
-                        response_text = "Here are some frequently asked questions:\n" + "\n".join(formatted_faqs)
-                    else:
-                        response_text = "No FAQs available at the moment."
-                return {"fulfillmentText": response_text}
-            except Exception as e:
-                return {"fulfillmentText": f"An error occurred retrieving FAQ: {str(e)}"}
-
+        if action == 'add':
+            cart.append({ 'medicine_name': name.strip(), 'dosage': dose, 'quantity': qty })
+            msg = f"Added {qty} of {name} {dose} to your cart."
+        elif action == 'remove':
+            cart = [i for i in cart if not (i['medicine_name']==name.strip() and i['dosage']==dose)]
+            msg = f"Removed {name} {dose} from your cart."
         else:
-            return {"fulfillmentText": "Sorry, I did not understand your request."}
+            msg = 'Unknown action. Use add or remove.'
 
-    except Exception as e:
-        # General error handling: consider logging errors for debugging.
-        return {"fulfillmentText": f"An error occurred: {str(e)}"}
+        return {
+            'fulfillmentText': msg,
+            'outputContexts': [{
+                'name': f"{session}/contexts/cart",
+                'lifespanCount': 50,
+                'parameters': {'items': cart}
+            }]
+        }
+
+    # LIST cart
+    if intent == 'CartSummary':
+        if not cart:
+            return { 'fulfillmentText': 'Your cart is empty.' }
+        lines = [f"{i['quantity']} x {i['medicine_name']} {i['dosage']}" for i in cart]
+        return { 'fulfillmentText': 'Your cart: ' + '; '.join(lines) }
+
+    # CHECKOUT: finalize order with receiver details
+    if intent == 'CheckoutIntent':
+        if not current_user:
+            return { 'fulfillmentText': 'Please login to checkout.' }
+        if not cart:
+            return { 'fulfillmentText': 'Your cart is empty.' }
+
+        # Receiver details from parameters
+        receiver_name = params.get('receiver_name', 'Customer')
+        use_default_delivery = params.get('use_default_delivery', True)
+        delivery_address = params.get('delivery_address')
+        phone_number = params.get('phone_number')
+        # Ensure custom details provided if not using default
+        if not use_default_delivery and (not delivery_address or not phone_number):
+            return { 'fulfillmentText': 'Please provide delivery address and phone number.' }
+
+        # Build order items
+        items = [OrderItemModel(
+            medicine_name=i['medicine_name'],
+            dosage=i['dosage'],
+            quantity=i['quantity']
+        ) for i in cart]
+
+        # Create order payload
+        payload = PlaceOrderModel(
+            receiver_name=receiver_name,
+            use_default_delivery=use_default_delivery,
+            delivery_address=delivery_address if not use_default_delivery else None,
+            phone_number=phone_number if not use_default_delivery else None,
+            items=items
+        )
+        resp = await orders_place_order(payload, current_user=current_user)
+        return {
+            'fulfillmentText': (
+                f"Order placed! ID: {resp.get('order_id')}, total: {resp.get('total_payment')} rupees."
+            )
+        }
+
+    # Track
+    if intent == 'TrackOrder':
+        oid = params.get('order_id')
+        if not oid:
+            return {'fulfillmentText':'Please provide order id.'}
+        info = await orders_track_order(int(oid), current_user=current_user)
+        return { 'fulfillmentText': f"Status: {info.get('status','unknown')}" }
+
+    # Cancel
+    if intent == 'CancelOrder':
+        oid = params.get('order_id')
+        if not oid:
+            return {'fulfillmentText':'Please provide order id to cancel.'}
+        res = await orders_cancel_order(int(oid), current_user=current_user)
+        return { 'fulfillmentText': res.get('message','Order cancelled.') }
+
+    # Public intents
+    if intent == 'CheckAvailability':
+        brand = params.get('brand_name')
+        dose_raw = params.get('dosage')
+        if not brand or not dose_raw:
+            return {'fulfillmentText':'Provide brand and dosage.'}
+        dose = normalize_dosage(dose_raw)
+        av = await avail_check_availability(brand_name=brand, dosage=dose)
+        if av.get('availability','').lower() == 'in stock':
+            return {
+                'fulfillmentText': (
+                    f"{brand} {dose} in stock at {av.get('price')} rupees "
+                    f"({av.get('stock')} units)."
+                )
+            }
+        return { 'fulfillmentText': av.get('message', f"{brand} {dose} not available.") }
+
+    if intent == 'ProductUses':
+        pn = params.get('product_name')
+        if not pn:
+            return {'fulfillmentText':'Provide product name.'}
+        uses = (await info_product_uses(product_name=pn)).get('uses','No info.')
+        return { 'fulfillmentText': f"Uses of {pn}: {uses}" }
+
+    if intent == 'ProductSideEffects':
+        pn = params.get('product_name')
+        if not pn:
+            return {'fulfillmentText':'Provide product name.'}
+        se = (await info_product_side_effects(product_name=pn)).get('side_effects','No info.')
+        return { 'fulfillmentText': f"Side effects of {pn}: {se}" }
+
+    if intent == 'FAQ':
+        topic = params.get('faq_topic')
+        if topic and isinstance(topic,list):
+            topic = topic[0]
+        try:
+            if topic:
+                faq = (await get_faqs(topic=topic)).get('faq')
+                if faq and faq.get('question') and faq.get('answer'):
+                    return {
+                        'fulfillmentText': (
+                            f"FAQ: {normalize_field(faq['question'])} - "
+                            f"{normalize_field(faq['answer'])}"
+                        )
+                    }
+                return {'fulfillmentText':'No FAQ found.'}
+            faqs = (await get_faqs()).get('faqs', [])
+            if not faqs:
+                return {'fulfillmentText':'No FAQs available.'}
+            lines = [
+                f"{normalize_field(f['question'])} - {normalize_field(f['answer'])}" for f in faqs
+            ]
+            return { 'fulfillmentText': 'FAQs: ' + '; '.join(lines) }
+        except Exception as e:
+            return { 'fulfillmentText': f"Error retrieving FAQ: {e}" }
+
+    return { 'fulfillmentText': 'Sorry, I did not understand your request.' }

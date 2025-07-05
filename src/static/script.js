@@ -1,218 +1,222 @@
-document.addEventListener("DOMContentLoaded", function() {
+// main.js - Main Application Entry Point
+import auth from './auth.js';
+import profile from './profile.js';
 
-  // ---------- Global API Base URL ----------
-  const API_BASE = "https://quagga-key-weekly.ngrok-free.app"; // Replace with your actual API base URL
+// DOM Elements
+const loginBtn = document.getElementById('loginBtn');
+const signupBtn = document.getElementById('signupBtn');
+const showLogin = document.getElementById('showLogin');
+const showSignup = document.getElementById('showSignup');
+const loginForm = document.getElementById('loginForm');
+const signupForm = document.getElementById('signupForm');
+const profileForm = document.getElementById('profileForm');
+const passwordForm = document.getElementById('passwordForm');
+const startChatBtn = document.getElementById('startChatBtn');
+const cancelUpdate = document.getElementById('cancelUpdate');
+const dropdownMenuButton = document.getElementById('dropdownMenuButton');
+const dropdownMenu = document.getElementById('dropdownMenu');
+const profileLink = document.getElementById('profileLink');
+const passwordLink = document.getElementById('passwordLink');
+const historyLink = document.getElementById('historyLink');
+const logoutLink = document.getElementById('logoutLink');
+const copyTokenBtn = document.getElementById('copyTokenBtn');
+const notification = document.getElementById('notification');
+const notificationMessage = document.getElementById('notificationMessage');
 
-  // ---------- Authentication Page Code (For auth.html) ----------
-  const loginContainer = document.getElementById("loginFormContainer");
-  const regContainer = document.getElementById("regFormContainer");
+// Pages
+const pages = {
+    homePage: document.getElementById('homePage'),
+    loginPage: document.getElementById('loginPage'),
+    signupPage: document.getElementById('signupPage'),
+    profilePage: document.getElementById('profilePage'),
+    passwordPage: document.getElementById('passwordPage'),
+    historyPage: document.getElementById('historyPage')
+};
 
-  if (loginContainer && regContainer) {
-    // Show login form by default
-    loginContainer.style.display = "block";
-    regContainer.style.display = "none";
+// Initialize application
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        // Initialize authentication
+        const isAuthenticated = auth.checkAuthStatus();
 
-    document.getElementById("switchToRegister").addEventListener("click", function(e) {
-      e.preventDefault();
-      loginContainer.style.display = "none";
-      regContainer.style.display = "block";
-    });
-
-    document.getElementById("switchToLogin").addEventListener("click", function(e) {
-      e.preventDefault();
-      regContainer.style.display = "none";
-      loginContainer.style.display = "block";
-    });
-
-    // Handle Login Form Submission
-    const loginForm = document.getElementById("loginForm");
-    loginForm.addEventListener("submit", async function(e) {
-      e.preventDefault();
-      const username = document.getElementById("loginUsername").value;
-      const password = document.getElementById("loginPassword").value;
-      try {
-        const response = await fetch(API_BASE + "/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ username, password })
-        });
-        const data = await response.json();
-        if (response.ok) {
-          localStorage.setItem("access_token", data["access_token"]);
-          document.getElementById("loginMessage").innerText = "Sign In successful!";
-          window.location.href = "dashboard.html";
+        // Show appropriate page based on auth status
+        if (isAuthenticated) {
+            showPage(pages.homePage);
         } else {
-          document.getElementById("loginMessage").innerText = data.detail || "Sign In failed.";
+            showPage(pages.loginPage);
         }
-      } catch (error) {
-        document.getElementById("loginMessage").innerText = "Error: " + error;
-      }
-    });
 
-    // Handle Registration Form Submission
-    const regForm = document.getElementById("regForm");
-    regForm.addEventListener("submit", async function(e) {
-      e.preventDefault();
-      const username = document.getElementById("regUsername").value;
-      const email = document.getElementById("regEmail").value;
-      const phone = document.getElementById("regPhone").value;
-      const password = document.getElementById("regPassword").value;
-      const confirmPassword = document.getElementById("regConfirmPassword").value;
-      if (password !== confirmPassword) {
-        document.getElementById("regMessage").innerText = "Passwords do not match.";
-        return;
-      }
-      const regPayload = { username, email, phone, password };
-      try {
-        const response = await fetch(API_BASE + "/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(regPayload)
-        });
-        const data = await response.json();
-        if (response.ok) {
-          document.getElementById("regMessage").innerText = "Registration successful. Your customer ID: " + data["customer_id"];
-        } else {
-          document.getElementById("regMessage").innerText = data.detail || "Registration failed.";
-        }
-      } catch (error) {
-        document.getElementById("regMessage").innerText = "Error: " + error;
-      }
-    });
-  }
-  // ---------- End Authentication Code ----------
-
-
-  // ---------- Dashboard Page Code (For dashboard.html) ----------
-  if (document.body.contains(document.getElementById("logoutDashboard"))) {
-
-    // Dashboard Navigation
-    const dashboardLinks = document.querySelectorAll("[data-section]");
-    dashboardLinks.forEach(link => {
-      link.addEventListener("click", function(e) {
-        e.preventDefault();
-        const sectionID = link.getAttribute("data-section");
-        document.querySelectorAll(".dashboard-section").forEach(sec => {
-          sec.style.display = (sec.id === sectionID) ? "block" : "none";
-        });
-      });
-    });
-
-    // Logout handler for Dashboard
-    document.getElementById("logoutDashboard").addEventListener("click", function() {
-      localStorage.removeItem("access_token");
-      window.location.href = "auth.html";
-    });
-
-    // Helper function for API Requests
-    async function apiRequest(url, options = {}) {
-      try {
-        const token = localStorage.getItem("access_token");
-        const headers = options.headers || {};
-        if (token) {
-          headers["Authorization"] = `Bearer ${token}`;
-        }
-        headers["Content-Type"] = "application/json";
-        options.headers = headers;
-        const response = await fetch(API_BASE + url, options);
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.detail || "API error");
-        }
-        return await response.json();
-      } catch (err) {
-        console.error("API Request Error:", err);
-        throw err;
-      }
+        // Setup event listeners
+        setupEventListeners();
+        profile.setupProfileTabs();
+    } catch (error) {
+        console.error('Initialization error:', error);
+        showNotification('Failed to initialize application', 'error');
     }
-
-    // Load Profile Data into Dashboard (View and Update Sections)
-    async function loadProfile() {
-      try {
-        const data = await apiRequest("/profile/me", { method: "GET" });
-        // Fill the view-only profile section
-        document.getElementById("profileCustomerID").innerText = data.id || "N/A";
-        document.getElementById("profileName").innerText = data.name || "N/A";
-        document.getElementById("profileEmail").innerText = data.email || "N/A";
-        document.getElementById("profilePhone").innerText = data.phone || "N/A";
-        document.getElementById("profileAddress").innerText = data.address || "N/A";
-        // Fill the update form fields
-        document.getElementById("updName").value = data.name || "";
-        document.getElementById("updPhone").value = data.phone || "";
-        document.getElementById("updAddress").value = data.address || "";
-        // Update top nav name
-        document.getElementById("customerName").innerText = data.name || "Customer";
-      } catch (err) {
-        console.error("Failed to load profile:", err);
-      }
-    }
-
-    // Handle Profile Update Submission
-    const profileUpdateForm = document.getElementById("profileUpdateForm");
-    profileUpdateForm.addEventListener("submit", async function(e) {
-      e.preventDefault();
-      const name = document.getElementById("updName").value;
-      const phone = document.getElementById("updPhone").value;
-      const address = document.getElementById("updAddress").value;
-      try {
-        await apiRequest("/profile", {
-          method: "PATCH",
-          body: JSON.stringify({ name, phone, delivery_address: address })
-        });
-        document.getElementById("profileUpdateMessage").innerText = "Profile updated successfully.";
-        loadProfile();
-      } catch (err) {
-        document.getElementById("profileUpdateMessage").innerText = "Update failed: " + err.message;
-      }
-    });
-
-    // Load Order Details into Orders Section
-    async function loadOrders() {
-      try {
-        const ordersData = await apiRequest("/order/orders", { method: "GET" });
-        const tbody = document.querySelector("#ordersTable tbody");
-        tbody.innerHTML = "";
-        if (ordersData.length === 0) {
-          document.getElementById("ordersMessage").innerText = "No orders found.";
-        } else {
-          ordersData.forEach(order => {
-            const row = document.createElement("tr");
-            row.innerHTML = `<td>${order.id}</td>
-                             <td>${order.date || "N/A"}</td>
-                             <td>${order.status}</td>
-                             <td>${order.total_payment}</td>`;
-            tbody.appendChild(row);
-          });
-        }
-      } catch (err) {
-        document.getElementById("ordersMessage").innerText = "Failed to load orders: " + err.message;
-      }
-    }
-
-    // Handle Password Change Submission
-    const passwordChangeForm = document.getElementById("passwordChangeForm");
-    passwordChangeForm.addEventListener("submit", async function(e) {
-      e.preventDefault();
-      const currentPassword = document.getElementById("currentPassword").value;
-      const newPassword = document.getElementById("newPassword").value;
-      const confirmNewPassword = document.getElementById("confirmNewPassword").value;
-      if (newPassword !== confirmNewPassword) {
-        document.getElementById("passwordMessage").innerText = "New passwords do not match.";
-        return;
-      }
-      try {
-        await apiRequest("/profile/password", {
-          method: "PATCH",
-          body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
-        });
-        document.getElementById("passwordMessage").innerText = "Password updated successfully.";
-      } catch (err) {
-        document.getElementById("passwordMessage").innerText = "Password update failed: " + err.message;
-      }
-    });
-
-    // Load dashboard data on page load
-    loadProfile();
-    loadOrders();
-  }
 });
+
+// Setup event listeners
+function setupEventListeners() {
+    // Navigation
+    loginBtn.addEventListener('click', () => showPage(pages.loginPage));
+    signupBtn.addEventListener('click', () => showPage(pages.signupPage));
+    showLogin.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPage(pages.loginPage);
+    });
+    showSignup.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPage(pages.signupPage);
+    });
+
+    // Profile dropdown
+    dropdownMenuButton.addEventListener('click', toggleDropdown);
+    profileLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPage(pages.profilePage);
+        closeDropdown();
+    });
+    passwordLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPage(pages.passwordPage);
+        closeDropdown();
+    });
+    historyLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPage(pages.historyPage);
+        closeDropdown();
+    });
+    logoutLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        auth.logout();
+        showPage(pages.loginPage);
+        closeDropdown();
+        showNotification('You have been logged out');
+    });
+
+    // Token copy
+    copyTokenBtn.addEventListener('click', copyTokenToClipboard);
+
+    // Forms
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value;
+        const password = document.getElementById('loginPassword').value;
+
+        try {
+            await auth.handleLogin(username, password);
+            showNotification('Login successful!');
+            showPage(pages.homePage);
+        } catch (error) {
+            showNotification(error.message, 'error');
+        }
+    });
+
+    signupForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('signupUsername').value;
+        const email = document.getElementById('signupEmail').value;
+        const phone = document.getElementById('signupPhone').value;
+        const password = document.getElementById('signupPassword').value;
+        const confirmPassword = document.getElementById('signupConfirmPassword').value;
+
+        try {
+            // Validate passwords match
+            if (password !== confirmPassword) {
+                throw new Error('Passwords do not match');
+            }
+
+            await auth.handleSignup(username, email, phone, password);
+            showNotification('Registration successful! Please login');
+
+            // Pre-fill login form
+            document.getElementById('loginUsername').value = username;
+            document.getElementById('loginPassword').value = '';
+            showPage(pages.loginPage);
+        } catch (error) {
+            showNotification(error.message, 'error');
+        }
+    });
+
+    profileForm.addEventListener('submit', async (e) => {
+        try {
+            await profile.handleProfileUpdate(e);
+            showNotification('Profile updated successfully!');
+        } catch (error) {
+            showNotification(error.message, 'error');
+        }
+    });
+
+    passwordForm.addEventListener('submit', async (e) => {
+        try {
+            await profile.handlePasswordChange(e);
+            showNotification('Password changed successfully!');
+            passwordForm.reset();
+        } catch (error) {
+            showNotification(error.message, 'error');
+        }
+    });
+
+    // Start chat button
+    startChatBtn.addEventListener('click', () => {
+        document.querySelector('df-messenger').shadowRoot.querySelector('button').click();
+    });
+
+    // Cancel update button
+    cancelUpdate.addEventListener('click', () => {
+        profile.switchTab('view');
+    });
+}
+
+// Show specific page and hide others
+function showPage(page) {
+    Object.values(pages).forEach(p => p.classList.add('hidden'));
+    page.classList.remove('hidden');
+
+    // Load profile data when showing profile page
+    if (page === pages.profilePage) {
+        try {
+            profile.loadProfileData();
+        } catch (error) {
+            console.error('Profile load error:', error);
+            showNotification('Failed to load profile data', 'error');
+        }
+    }
+}
+
+// Toggle profile dropdown
+function toggleDropdown() {
+    dropdownMenu.classList.toggle('show');
+}
+
+// Close profile dropdown
+function closeDropdown() {
+    dropdownMenu.classList.remove('show');
+}
+
+// Copy token to clipboard
+function copyTokenToClipboard() {
+    const token = localStorage.getItem('pharmacy_chatbot_token');
+    if (token) {
+        navigator.clipboard.writeText(token)
+            .then(() => {
+                showNotification('Token copied to clipboard!');
+            })
+            .catch(err => {
+                console.error('Failed to copy token:', err);
+                showNotification('Failed to copy token', 'error');
+            });
+    }
+}
+
+// Show notification
+function showNotification(message, type = 'success') {
+    notificationMessage.textContent = message;
+    notification.className = 'notification';
+    notification.classList.add(type === 'error' ? 'error' : 'success');
+    notification.classList.add('show');
+
+    setTimeout(() => {
+        notification.classList.remove('show');
+    }, 3000);
+}
