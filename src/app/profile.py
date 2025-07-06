@@ -36,9 +36,9 @@ class PasswordUpdateModel(BaseModel):
 
 
 # ------------------------------------------------------------------
-# GET /profile/me: Retrieve the current profile of the authenticated user.
+# GET /profile/view: Retrieve the current profile of the authenticated user.
 # ------------------------------------------------------------------
-@router.get("/me", tags=["Profile"])
+@router.get("/view", tags=["Profile"])
 async def get_profile(current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
@@ -65,7 +65,7 @@ async def get_profile(current_user: dict = Depends(get_current_user)):
 # ------------------------------------------------------------------
 # PATCH /profile: Update selected profile details.
 # ------------------------------------------------------------------
-@router.patch("/", tags=["Profile"])
+@router.patch("/update", tags=["Profile"])
 async def update_profile(update: ProfileUpdateModel, current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cursor = conn.cursor()

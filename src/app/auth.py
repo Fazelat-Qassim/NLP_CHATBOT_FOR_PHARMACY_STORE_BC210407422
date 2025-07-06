@@ -73,18 +73,35 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     try:
+        # Fetch user from database
         query = "SELECT * FROM users WHERE username = %s"
         cursor.execute(query, (form_data.username,))
         user = cursor.fetchone()
+
+        # Verify credentials
         if not user or not verify_password(form_data.password, user["hashed_password"]):
             raise HTTPException(status_code=400, detail="Invalid username or password")
+
+        # Get customer_id from customers table
+        cursor.execute("SELECT id FROM customers WHERE user_id = %s", (user['id'],))
+        customer = cursor.fetchone()
+        customer_id = customer['id'] if customer else None
+
+        # Create JWT token
         access_token = create_access_token({
             "id": user["id"],
             "sub": user["username"],
             "email": user["email"]
         })
-        return {"access_token": access_token, "token_type": "bearer"}
+
+        # Return token + customer_id
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "customer_id": customer_id  # Now included in response
+        }
     finally:
         cursor.close()
         conn.close()
+
 
