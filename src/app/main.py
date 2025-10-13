@@ -30,11 +30,11 @@ from src.app.availability import router as availability_router
 from src.app.product_info import router as product_info_router
 from src.app.faqs import router as faqs_router
 from src.app.profile import router as profile_router
-#from src.app import dialogflow
+from src.app import dialogflow
 
 app.include_router(auth_router)
 app.include_router(orders_router)
-#app.include_router(dialogflow.router)
+app.include_router(dialogflow.router)
 app.include_router(availability_router)
 app.include_router(product_info_router)
 app.include_router(faqs_router)
