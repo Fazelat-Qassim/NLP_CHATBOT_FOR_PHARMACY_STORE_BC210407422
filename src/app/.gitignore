@@ -1,0 +1,31 @@
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+
+
+# IDE
+
+.idea/
+
+
+
+# Logs
+*.log
+logs/
+
+
+# Deployment
+.vercel/
+
+
+# Testing
+.pytest_cache/
+
