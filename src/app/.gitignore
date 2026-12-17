@@ -1,33 +1,31 @@
 
-# Python
-src/app/__pycache__/
+# Python cache
+__pycache__/
 *.py[cod]
+*.pyo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
 venv/
 .venv/
 env/
-src/app/.env
-src/app/.gitignore
-
-# Environment variables and secrets
-.env
-.env.*
-
-
-# IDE
-
-.idea/
-
-
 
 # Logs
 *.log
-logs/
-
-
-# Deployment
-.vercel/
-
 
 # Testing
 .pytest_cache/
+.coverage
+htmlcov/
 
+# IDE
+.idea/
+*.iml
+
+# Temporary files
+*.tmp
+*.bak
