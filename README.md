@@ -414,6 +414,21 @@ The `docs/` directory contains the project's supporting academic documentation:
 - `Presentation.pptx` — project presentation.
 - `diagrams/` — project diagrams and supporting images.
 
+## Screenshots / Project Preview
+### 1. Home Page
+![Pharmacy Chatbot Home Page](docs/screenshots/home.png)
+
+### 2. Chatbot Interface
+![Pharmacy Chatbot Interface](docs/screenshots/chatbot.png)
+![Pharmacy Chatbot Interface](docs/screenshots/order.png)
+
+### 3. User Registration
+![User Registration Page](docs/screenshots/login.png)
+
+### 4. User Profile
+![User Profile Page](docs/screenshots/profile.png)
+
+
 ## Current Limitations and Security Notes
 
 The following points reflect the supplied source code and should be addressed before public or production deployment:
