@@ -1,10 +1,12 @@
 
 # Python
-__pycache__/
+src/app/__pycache__/
 *.py[cod]
 venv/
 .venv/
 env/
+src/app/.env
+src/app/.gitignore
 
 # Environment variables and secrets
 .env
